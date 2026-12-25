@@ -1,52 +1,33 @@
-const express = require("express");
-const { z } = require("zod");
-const router = express.Router();
-const authMiddleware = require("../middlewares/auth.middleware");
-const reinvy = require("../reinvyClient");
-
-const chatSchema = z.object({
-  message: z.string().min(1).max(2000),
-  personality: z.enum(["friendly", "formal", "expert", "concise"]).optional(),
-  language: z.string().min(2).max(10).optional(),
-  model: z.string().optional(),
-});
-
-/**
- * POST /api/v1/chat
- * Public-facing chat endpoint. Requires JWT.
- */
-router.post("/", authMiddleware, async (req, res) => {
-  const parsed = chatSchema.safeParse(req.body);
-  if (!parsed.success) {
-    return res.status(400).json({
-      success: false,
-      error: {
-        code: "VALIDATION_ERROR",
-        message: parsed.error.errors[0].message,
-      },
-    });
-  }
-
-  const { message, personality, language, model } = parsed.data;
-  const { user_id, source } = req.user;
-
+const router = require("express").Router();
+const auth = require("../middlewares/auth.middleware");
+const client = require("../reinvyClient");
+router.post(["/", "/stream"], auth, async (req, res, next) => {
+  const controller = new AbortController();
+  res.on("close", () => controller.abort());
+  const input = {
+    ...req.body,
+    ...req.user,
+    room: "dm",
+    signal: controller.signal,
+    idempotencyKey: req.get("Idempotency-Key"),
+  };
   try {
-    const result = await reinvy.chat({
-      user_id,
-      source,
-      message,
-      personality,
-      language,
-      model,
-    });
-    res.json({ success: true, data: result });
-  } catch (err) {
-    const status = err.status || 500;
-    res.status(status).json({
-      success: false,
-      error: { code: err.code || "INTERNAL_ERROR", message: err.message },
-    });
+    if (req.path !== "/stream")
+      return res.json({ success: true, data: await client.chat(input) });
+    for await (const { type, data } of client.stream(input)) {
+      if (!res.headersSent)
+        res.set({
+          "Content-Type": "text/event-stream",
+          "Cache-Control": "no-store",
+          "X-Accel-Buffering": "no",
+        });
+      res.write("event: " + type + "\ndata: " + JSON.stringify(data) + "\n\n");
+    }
+    res.end();
+  } catch (e) {
+    if (res.headersSent)
+      res.end('event: error\ndata: {"code":"STREAM_FAILED"}\n\n');
+    else next(e);
   }
 });
-
 module.exports = router;

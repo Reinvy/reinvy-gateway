@@ -1,36 +1,24 @@
 const jwt = require("jsonwebtoken");
 const config = require("../config");
-
-/**
- * Verify JWT from Authorization: Bearer <token> header.
- * Attaches decoded payload to req.user.
- */
-function authMiddleware(req, res, next) {
-  const authHeader = req.headers["authorization"];
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+module.exports = function (req, res, next) {
+  try {
+    const token = req.get("Authorization")?.match(/^Bearer (\S+)$/)?.[1];
+    const { sub, kid } = jwt.verify(token, config.JWT_SECRET, {
+      algorithms: ["HS256"],
+      issuer: "reinvy-gateway",
+      audience: "reinvy-api",
+    });
+    if (!config.activeKeys.has(kid) || config.activeKeys.get(kid) !== sub)
+      throw Error();
+    req.user = { user_id: sub, source: "api" };
+  } catch {
     return res
       .status(401)
       .json({
         success: false,
-        error: {
-          code: "UNAUTHORIZED",
-          message: "Missing or invalid Authorization header",
-        },
+        error: { code: "UNAUTHORIZED", message: "Token expired or invalid" },
       });
   }
-
-  const token = authHeader.slice(7);
-  try {
-    const payload = jwt.verify(token, config.JWT_SECRET);
-    req.user = payload; // { user_id, source, ... }
-    next();
-  } catch (err) {
-    const code =
-      err.name === "TokenExpiredError" ? "TOKEN_EXPIRED" : "INVALID_TOKEN";
-    return res
-      .status(401)
-      .json({ success: false, error: { code, message: err.message } });
-  }
-}
-
-module.exports = authMiddleware;
+  res.set("Cache-Control", "no-store");
+  next();
+};

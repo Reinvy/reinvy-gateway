@@ -1,4 +1,4 @@
-const config = require("../config");
+const config = require("./config");
 const { ReinvyClient } = require("@reinvy/sdk");
 
 const reinvy = new ReinvyClient({

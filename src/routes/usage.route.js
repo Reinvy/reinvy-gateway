@@ -7,9 +7,9 @@ const reinvy = require("../reinvyClient");
  * GET /api/v1/usage
  */
 router.get("/", authMiddleware, async (req, res) => {
-  const { user_id } = req.user;
+  const { user_id, source } = req.user;
   try {
-    const data = await reinvy.getUsage({ user_id });
+    const data = await reinvy.getUsage({ user_id, source });
     res.json({ success: true, data });
   } catch (err) {
     res.status(err.status || 500).json({

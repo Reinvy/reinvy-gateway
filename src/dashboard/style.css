@@ -1,0 +1,55 @@
+body {
+  margin: 0;
+  background: #f2f6fb;
+  color: #142339;
+  font: 16px system-ui;
+}
+main {
+  margin: 10vh auto;
+  width: min(900px, 90%);
+}
+header {
+  letter-spacing: 0.18em;
+  font-weight: bold;
+  color: #225bb4;
+}
+h1 {
+  font-size: clamp(2rem, 6vw, 3.5rem);
+}
+form,
+section:not([hidden]) {
+  display: flex;
+  align-items: end;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+label,
+article {
+  flex: 1;
+}
+input,
+button,
+article {
+  padding: 1rem;
+  border: 1px solid #cbd6e6;
+  border-radius: 12px;
+  background: white;
+  font: inherit;
+}
+input {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 0.5rem;
+}
+button {
+  background: #164fa1;
+  color: white;
+  cursor: pointer;
+}
+strong {
+  display: block;
+  font-size: 2rem;
+}
+li {
+  padding: 0.5rem;
+}

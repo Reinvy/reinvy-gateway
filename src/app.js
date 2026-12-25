@@ -1,84 +1,63 @@
 const express = require("express");
-const { v4: uuidv4 } = require("uuid");
-const config = require("./config");
+const { randomUUID } = require("node:crypto");
+const { ReinvyError } = require("@reinvy/sdk");
 const { publicRateLimit } = require("./middlewares/rateLimit.middleware");
-
-const authRouter = require("./routes/auth.route");
-const chatRouter = require("./routes/chat.route");
-const memoryRouter = require("./routes/memory.route");
-const configRouter = require("./routes/config.route");
-const usageRouter = require("./routes/usage.route");
-
+const client = require("./reinvyClient");
 const app = express();
-
-// ─── Body Parsing ───────────────────────────────────────────────────────────
-app.use(express.json({ limit: "10kb" }));
-
-// ─── Request Logger ─────────────────────────────────────────────────────────
+app.disable("x-powered-by");
 app.use((req, res, next) => {
-  req.requestId = uuidv4();
-  const start = Date.now();
-  res.on("finish", () => {
-    console.log(
-      JSON.stringify({
-        ts: new Date().toISOString(),
-        method: req.method,
-        path: req.path,
-        status: res.statusCode,
-        latency_ms: Date.now() - start,
-        request_id: req.requestId,
-      }),
-    );
+  res.set({
+    "X-Request-Id": randomUUID(),
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy":
+      "default-src 'self'; frame-ancestors 'none'; base-uri 'none'",
   });
   next();
 });
-
-// ─── Global Rate Limit ──────────────────────────────────────────────────────
-app.use("/api", publicRateLimit);
-
-// ─── Routes ─────────────────────────────────────────────────────────────────
-app.get("/api/v1/health", async (req, res) => {
+app.use(
+  "/dashboard",
+  express.static(require("path").join(__dirname, "dashboard")),
+);
+const api = express.Router();
+api.use(publicRateLimit, express.json({ limit: "4mb" }));
+api.get("/health", async (req, res) => {
   try {
-    const reinvy = require("./reinvyClient");
-    const health = await reinvy.health();
-    res.json({ success: true, gateway: "ok", core: health });
-  } catch (err) {
+    await client.health();
+    res.json({ success: true, gateway: "ok", core: "ok" });
+  } catch {
     res
       .status(503)
-      .json({
-        success: false,
-        gateway: "ok",
-        core: "unreachable",
-        error: err.message,
-      });
+      .json({ success: false, gateway: "ok", core: "unavailable" });
   }
 });
-
-app.use("/api/v1/auth", authRouter);
-app.use("/api/v1/chat", chatRouter);
-app.use("/api/v1/memory", memoryRouter);
-app.use("/api/v1/config", configRouter);
-app.use("/api/v1/usage", usageRouter);
-
-// ─── 404 ────────────────────────────────────────────────────────────────────
-app.use((req, res) => {
-  res.status(404).json({
-    success: false,
-    error: {
-      code: "NOT_FOUND",
-      message: `Route ${req.method} ${req.path} not found`,
-    },
-  });
-});
-
-// ─── Error Handler ──────────────────────────────────────────────────────────
-// eslint-disable-next-line no-unused-vars
+for (const name of ["auth", "chat", "config", "memory", "usage", "workspace"])
+  api.use("/" + name, require("./routes/" + name + ".route"));
+app.use(["/api/v1", "/v1"], api);
+app.use((req, res) =>
+  res
+    .status(404)
+    .json({
+      success: false,
+      error: { code: "NOT_FOUND", message: "Unknown endpoint" },
+    }),
+);
 app.use((err, req, res, next) => {
-  console.error("[Gateway] Unhandled error:", err.message);
-  res.status(500).json({
-    success: false,
-    error: { code: "INTERNAL_ERROR", message: "An unexpected error occurred" },
-  });
+  if (err instanceof ReinvyError)
+    return res
+      .status(err.status)
+      .json({
+        success: false,
+        error: { code: err.code, message: err.message },
+      });
+  const status = [400, 413].includes(err.status) ? err.status : 500;
+  res
+    .status(status)
+    .json({
+      success: false,
+      error: {
+        code: status === 500 ? "INTERNAL_ERROR" : "INVALID_BODY",
+        message: "Request failed",
+      },
+    });
 });
-
 module.exports = app;

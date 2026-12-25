@@ -5,10 +5,11 @@
   "main": "src/app.js",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "nodemon src/server.js"
+    "dev": "nodemon src/server.js",
+    "test": "node --test --test-isolation=none"
   },
   "dependencies": {
-    "@reinvy/sdk": "file:../reinvy-sdk",
+    "@reinvy/sdk": "file:vendor/reinvy-sdk-1.1.0.tgz",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
     "express-rate-limit": "^7.3.1",

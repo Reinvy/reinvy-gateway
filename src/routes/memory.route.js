@@ -9,10 +9,15 @@ const reinvy = require("../reinvyClient");
  */
 router.get("/", authMiddleware, async (req, res) => {
   const { user_id, source } = req.user;
-  const limit = parseInt(req.query.limit) || 20;
+  const limit = req.query.limit ?? 20;
 
   try {
-    const data = await reinvy.getMemory({ user_id, source, limit });
+    const data = await reinvy.getMemory({
+      user_id,
+      source,
+      limit,
+      session: req.query.session,
+    });
     res.json({ success: true, data });
   } catch (err) {
     res.status(err.status || 500).json({
@@ -30,7 +35,7 @@ router.delete("/", authMiddleware, async (req, res) => {
   const { user_id, source } = req.user;
 
   try {
-    await reinvy.clearMemory({ user_id, source });
+    await reinvy.clearMemory({ user_id, source, session: req.query.session });
     res.json({ success: true, message: "Memory cleared" });
   } catch (err) {
     res.status(err.status || 500).json({

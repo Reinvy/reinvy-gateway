@@ -1,5 +1,7 @@
 # 🗺️ reinvy-gateway — Implementation Plan
 
+> Implementasi lintas repo berlangsung di feat/reinvy-ecosystem. Lihat README.md dan test/ untuk status aktual. Tabel awal di bawah adalah rencana historis.
+
 > **Tipe:** Interface Project — Public REST API Gateway  
 > **Posisi:** Depends on `@reinvy/sdk`. Satu-satunya service yang diekspos ke publik.  
 > **Referensi:** [Root plan.md](../plan.md) | [PRD](prd.md)
